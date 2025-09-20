@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>간이 발전기 제작·실습 시뮬레이터</title>
+  <style>
+    :root{
+      --bg:#f7f7fb; --card:#ffffff; --ink:#0f172a; --muted:#475569; --brand:#6366f1; --ok:#16a34a; --warn:#ef4444;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Noto Sans KR,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+    header{position:sticky;top:0;background:#fff;padding:12px 16px;box-shadow:0 4px 18px rgba(0,0,0,.06);z-index:10}
+    header h1{margin:0;font-size:18px}
+    main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:1fr}
+    @media(min-width:980px){main{grid-template-columns:1.1fr .9fr}}
+    .card{background:var(--card);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.06)}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .pill{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border-radius:999px;background:#eef2ff;color:#312e81;font-size:12px}
+    .btn{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;background:var(--brand);color:#fff}
+    .btn.secondary{background:#e5e7eb;color:#111}
+    .btn.ghost{background:transparent;border:1px solid #e5e7eb;color:#111}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    .step{display:none}
+    .step.active{display:block}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .hint{color:var(--muted);font-size:12px}
+    .reason{color:#1f2937;font-size:12px;margin:.5rem 0 .2rem;font-weight:700}
+    .kbd{font-family:ui-monospace,Menlo,Consolas,monospace;background:#f4f4f8;border:1px solid #e6e6ef;border-radius:6px;padding:0 4px}
+    canvas{width:100%;height:auto;background:radial-gradient(circle at 50% 50%, #fcfcff, #eef1ff);border-radius:12px;display:block}
+    .ledDot{width:18px;height:18px;border-radius:50%;background:#111;box-shadow:inset 0 0 10px rgba(0,0,0,.6)}
+    .readout{font-variant-numeric: tabular-nums}
+    ul.simple{margin:8px 0 0 18px}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>간이 발전기 제작·실습 시뮬레이터 — 중3 에너지 전환</h1>
+  </header>
+  <main>
+    <section class="card">
+      <canvas id="view" width="760" height="500" aria-label="시각화 영역"></canvas>
+      <div class="row" style="margin-top:8px">
+        <span class="pill">제작 단계에서 안내에 따라 조립하세요. <strong>1000회 감기</strong>는 자동으로 빠르게 진행됩니다.</span>
+      </div>
+    </section>
+
+    <section class="card" id="panel">
+      <div id="wizard">
+        <!-- STEP 1: 관/마개 배치 -->
+        <div class="step active" data-step="1">
+          <h3>1단계 · 관과 마개 준비</h3>
+          <p class="hint">투명 관을 작업대에 올리고, 한쪽 마개를 끼웁니다.</p>
+          <div class="reason">왜 필요한가?</div>
+          <p class="hint">자석이 <strong>안전하게</strong> 앞뒤로 움직일 통로를 만들고, 한쪽을 막아 <strong>빠져나가지 않게</strong> 합니다.</p>
+          <div class="row">
+            <button class="btn" id="placeTube">관 올리기</button>
+            <button class="btn" id="capLeft" disabled>왼쪽 마개 끼우기</button>
+          </div>
+        </div>
+
+        <!-- STEP 2: 코일 감기 (자동 1000회) -->
+        <div class="step" data-step="2">
+          <h3>2단계 · 에나멜선 감기 (자동 1000회)</h3>
+          <p class="hint">버튼을 누르면 <strong>매우 빠르게</strong> 가느다란 구리선이 돌돌 감깁니다.</p>
+          <div class="reason">왜 필요한가?</div>
+          <p class="hint">코일은 자기장 변화를 <strong>전기 신호</strong>로 바꾸는 <strong>핵심 부품</strong>이에요. 많이 감을수록(여기선 1000회 고정) 효과가 커집니다.</p>
+          <div class="row">
+            <button class="btn" id="windCoil">에나멜선 감기 시작</button>
+            <span class="pill"><span class="readout" id="turnCount">0</span>/1000 회</span>
+          </div>
+        </div>
+
+        <!-- STEP 3: 코팅 벗기기 -->
+        <div class="step" data-step="3">
+          <h3>3단계 · 에나멜선 코팅 벗기기</h3>
+          <p class="hint">전기가 흐르려면 코일 양 끝의 코팅을 벗겨야 합니다.</p>
+          <div class="reason">왜 필요한가?</div>
+          <p class="hint">피복(코팅)이 있으면 금속이 <strong>드러나지 않아</strong> 전류가 LED로 흐르지 않습니다.</p>
+          <div class="row">
+            <button class="btn" id="stripLeft">왼쪽 코팅 벗기기</button>
+            <button class="btn" id="stripRight" disabled>오른쪽 코팅 벗기기</button>
+          </div>
+        </div>
+
+        <!-- STEP 4: LED 연결 -->
+        <div class="step" data-step="4">
+          <h3>4단계 · LED 연결</h3>
+          <p class="hint">양쪽 벗긴 도선을 LED에 연결합니다. 순서는 중요하지 않아요(교과 수준 고려).</p>
+          <div class="reason">왜 필요한가?</div>
+          <p class="hint">코일에서 생긴 전기가 <strong>빛 에너지</strong>로 바뀌는 걸 <strong>눈으로 확인</strong>하려면 LED가 필요합니다.</p>
+          <div class="row">
+            <button class="btn" id="attachLED">LED 연결하기</button>
+          </div>
+        </div>
+
+        <!-- STEP 5: 자석 넣기 & 마개 닫기 -->
+        <div class="step" data-step="5">
+          <h3>5단계 · 네오디뮴 자석 넣기 & 마개 닫기</h3>
+          <p class="hint">자석이 관 안에서 앞뒤로 움직일 수 있도록 넣고, 나머지 마개를 닫습니다.</p>
+          <div class="reason">왜 필요한가?</div>
+          <p class="hint">자석이 <strong>움직여야</strong> 자기장이 바뀌고, 그때 <strong>전류</strong>가 생깁니다.</p>
+          <div class="row">
+            <button class="btn" id="insertMagnet">자석 넣기</button>
+            <button class="btn" id="capRight" disabled>오른쪽 마개 닫기</button>
+          </div>
+        </div>
+
+        <!-- STEP 6: 완료 버튼 -->
+        <div class="step" data-step="6">
+          <h3>제작 완료 확인</h3>
+          <p class="hint">모든 단계가 올바르게 완료되었는지 확인 후 <strong>제작 완료</strong>를 누르세요.</p>
+          <div class="row">
+            <button class="btn" id="finishBuild">제작 완료</button>
+            <span id="buildMsg" class="pill">대기 중…</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="lab" style="display:none">
+        <h3>실습 모드 · 간이 발전기 흔들어 보기</h3>
+        <p class="hint">정지하면 LED는 꺼져요. <span class="kbd">슬라이더</span> 또는 <span class="kbd">키보드 ← →</span>로 흔드는 세기를 조절하세요.</p>
+        <div class="row">
+          <label>흔드는 세기 <span class="readout" id="shakeOut">0.00</span></label>
+          <input id="shake" type="range" min="0" max="1.2" step="0.01" value="0"/>
+          <button class="btn secondary" id="pauseRun">⏸︎ 일시정지</button>
+          <button class="btn ghost" id="resetLab">리셋</button>
+          <span class="pill"><span class="ledDot" id="ledDot"></span> LED 밝기 <span class="readout" id="ledLevel">0.00</span></span>
+        </div>
+        <ul class="simple hint">
+          <li>흔드는 세기가 <strong>0</strong>이면 LED는 꺼집니다.</li>
+          <li>세기가 커질수록 LED 밝기가 증가합니다(상대값).</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =======================
+    // 공통 상태 & 캔버스 설정
+    // =======================
+    const canvas = document.getElementById('view');
+    const ctx = canvas.getContext('2d');
+
+    // 제작 상태
+    const build = {
+      tubePlaced:false,
+      capLeft:false,
+      coilTurns:0, // 목표 1000
+      strippedLeft:false,
+      strippedRight:false,
+      ledAttached:false,
+      magnetInserted:false,
+      capRight:false,
+      finished:false
+    };
+
+    // 실습 상태
+    let labMode = false;
+    let shake = 0; // 0 ~ 1.2 (상대 세기)
+    let running = true;
+    let theta = 0; // 자석 왕복 위상
+
+    // 요소 참조
+    const wizard = document.getElementById('wizard');
+    const lab = document.getElementById('lab');
+
+    // 버튼
+    const placeTubeBtn = document.getElementById('placeTube');
+    const capLeftBtn = document.getElementById('capLeft');
+    const windCoilBtn = document.getElementById('windCoil');
+    const stripLeftBtn = document.getElementById('stripLeft');
+    const stripRightBtn = document.getElementById('stripRight');
+    const attachLEDBtn = document.getElementById('attachLED');
+    const insertMagnetBtn = document.getElementById('insertMagnet');
+    const capRightBtn = document.getElementById('capRight');
+    const finishBuildBtn = document.getElementById('finishBuild');
+
+    const turnCountOut = document.getElementById('turnCount');
+    const buildMsg = document.getElementById('buildMsg');
+
+    const shakeSlider = document.getElementById('shake');
+    const shakeOut = document.getElementById('shakeOut');
+    const pauseRunBtn = document.getElementById('pauseRun');
+    const resetLabBtn = document.getElementById('resetLab');
+    const ledDot = document.getElementById('ledDot');
+    const ledLevel = document.getElementById('ledLevel');
+
+    // 단계 전환
+    function goStep(n){
+      document.querySelectorAll('.step').forEach(s=>s.classList.remove('active'));
+      const step = document.querySelector(`.step[data-step="${n}"]`);
+      if(step) step.classList.add('active');
+    }
+
+    // 도우미
+    function clamp(x,a,b){return Math.max(a, Math.min(b,x));}
+
+    // =======================
+    // 제작 단계 로직
+    // =======================
+    placeTubeBtn.addEventListener('click', ()=>{
+      build.tubePlaced = true;
+      capLeftBtn.disabled = false;
+      placeTubeBtn.disabled = true;
+      goStep(1); // 머물되 상태만 변경
+    });
+
+    capLeftBtn.addEventListener('click', ()=>{
+      if(!build.tubePlaced){alert('먼저 관을 올려주세요!');return;}
+      build.capLeft = true;
+      capLeftBtn.disabled = true;
+      goStep(2);
+    });
+
+    windCoilBtn.addEventListener('click', ()=>{
+      if(!build.capLeft){alert('관을 고정하려면 먼저 왼쪽 마개를 끼워주세요!');return;}
+      windCoilBtn.disabled = true;
+      // 매우 빠른 1000회 감기 애니메이션 (낙지호롱이 스타일 시각화)
+      const target = 1000;
+      const tick = () => {
+        const inc = Math.ceil( (target - build.coilTurns) / 8 );
+        build.coilTurns += inc;
+        if(build.coilTurns >= target){build.coilTurns = target;}
+        turnCountOut.textContent = build.coilTurns;
+        if(build.coilTurns < target){
+          setTimeout(tick, 40);
+        }else{
+          goStep(3);
+        }
+      };
+      tick();
+    });
+
+    stripLeftBtn.addEventListener('click', ()=>{
+      if(build.coilTurns < 1000){alert('먼저 코일을 모두 감아주세요!');return;}
+      build.strippedLeft = true;
+      stripLeftBtn.disabled = true;
+      stripRightBtn.disabled = false;
+    });
+
+    stripRightBtn.addEventListener('click', ()=>{
+      if(!build.strippedLeft){alert('왼쪽 코팅부터 벗겨야 합니다!');return;}
+      build.strippedRight = true;
+      stripRightBtn.disabled = true;
+      goStep(4);
+    });
+
+    attachLEDBtn.addEventListener('click', ()=>{
+      if(!(build.strippedLeft && build.strippedRight)){
+        alert('양쪽 코팅을 먼저 벗겨주세요!');
+        return;
+      }
+      build.ledAttached = true;
+      goStep(5);
+    });
+
+    insertMagnetBtn.addEventListener('click', ()=>{
+      if(!build.ledAttached){alert('먼저 LED를 연결해야 합니다!');return;}
+      build.magnetInserted = true;
+      insertMagnetBtn.disabled = true;
+      capRightBtn.disabled = false;
+    });
+
+    capRightBtn.addEventListener('click', ()=>{
+      if(!build.magnetInserted){alert('자석을 먼저 넣어주세요!');return;}
+      build.capRight = true;
+      capRightBtn.disabled = true;
+      goStep(6);
+    });
+
+    finishBuildBtn.addEventListener('click', ()=>{
+      if(build.tubePlaced && build.capLeft && build.coilTurns===1000 && build.strippedLeft && build.strippedRight && build.ledAttached && build.magnetInserted && build.capRight){
+        build.finished = true;
+        buildMsg.textContent = '완성! 실습 모드로 이동합니다';
+        buildMsg.style.background = '#dcfce7';
+        buildMsg.style.color = '#14532d';
+        setTimeout(()=>{enterLab();}, 700);
+      }else{
+        buildMsg.textContent = '아직 완료되지 않았습니다. 안내에 따라 순서대로 진행하세요.';
+        buildMsg.style.background = '#fee2e2';
+        buildMsg.style.color = '#7f1d1d';
+      }
+    });
+
+    function enterLab(){
+      wizard.style.display = 'none';
+      lab.style.display = 'block';
+      labMode = true;
+    }
+
+    // =======================
+    // 실습 모드 로직
+    // =======================
+    shakeSlider.addEventListener('input', ()=>{
+      shake = parseFloat(shakeSlider.value);
+      shakeOut.textContent = shake.toFixed(2);
+      if(shake === 0) theta = 0; // 세기 0이면 자석 정지
+    });
+
+    pauseRunBtn.addEventListener('click', ()=>{
+      running = !running;
+      pauseRunBtn.textContent = running ? '⏸︎ 일시정지' : '▶ 재생';
+    });
+
+    resetLabBtn.addEventListener('click', ()=>{
+      shake = 0; theta = 0; shakeSlider.value = 0; shakeOut.textContent = '0.00';
+    });
+
+    // 키보드로 흔들기 조절
+    window.addEventListener('keydown', (e)=>{
+      if(!labMode) return;
+      if(e.key === 'ArrowLeft'){ shake = clamp(shake - 0.05, 0, 1.2); }
+      if(e.key === 'ArrowRight'){ shake = clamp(shake + 0.05, 0, 1.2); }
+      shakeSlider.value = shake; shakeOut.textContent = shake.toFixed(2);
+      if(shake === 0) theta = 0;
+    });
+
+    // =======================
+    // 낙지호롱이 스타일 코일 그리기
+    // =======================
+    function drawHelicalCoil(cx, cy, tubeL, tubeR, progress){ // progress: 0~1
+      const w = tubeL * 0.5;
+      const x0 = cx - w/2;
+      const spacing = 4;
+      const totalLines = Math.floor(w / spacing);
+      const visibleLines = Math.max(1, Math.floor(totalLines * progress));
+      for(let i=0;i<visibleLines;i++){
+        const x = x0 + i*spacing;
+        const tilt = 10;
+        ctx.strokeStyle = '#b87333';
+        ctx.lineWidth = 2/3;
+        ctx.beginPath();
+        ctx.moveTo(x, cy - tubeR + 1);
+        ctx.lineTo(x + tilt, cy + tubeR - 1);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, cy - tubeR + 1);
+        ctx.quadraticCurveTo(x - 6, cy, x + tilt, cy + tubeR - 1);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cx - w/2, cy - tubeR, w, tubeR*2);
+    }
+
+    // =======================
+    // 렌더링
+    // =======================
+    const W = canvas.width, H = canvas.height;
+    function drawSetup(){
+      // 작업대 배경
+      const g = ctx.createLinearGradient(0,0,0,H);
+      g.addColorStop(0,'#fff'); g.addColorStop(1,'#eef2ff');
+      ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+      // 관 위치
+      const cx = W*0.5, cy = H*0.56;
+      const tubeL = 420, tubeR = 22;
+
+      // 관
+      ctx.fillStyle = '#e2e8f0';
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (ctx.roundRect) { ctx.roundRect(cx - tubeL/2, cy - tubeR, tubeL, tubeR*2, 16); }
+      else { ctx.rect(cx - tubeL/2, cy - tubeR, tubeL, tubeR*2); }
+      ctx.fill(); ctx.stroke();
+
+      // 왼쪽 마개
+      if(build.capLeft){
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        if (ctx.roundRect) { ctx.roundRect(cx - tubeL/2 - 34, cy - tubeR*0.9, 34, tubeR*1.8, 12); }
+        else { ctx.rect(cx - tubeL/2 - 34, cy - tubeR*0.9, 34, tubeR*1.8); }
+        ctx.fill();
+      }
+
+      // 코일 (낙지호롱이 스타일)
+      const progress = Math.max(0, Math.min(1, build.coilTurns/1000));
+      if(progress > 0){
+        drawHelicalCoil(cx, cy, tubeL, tubeR, progress);
+      }
+
+      // 코팅 벗긴 끝 표시(구리색 노출)
+      const coilRegionHalf = tubeL*0.25;
+      if(build.strippedLeft){
+        ctx.fillStyle = '#b87333';
+        ctx.fillRect(cx - coilRegionHalf - 16, cy - 4, 12, 8);
+      }
+      if(build.strippedRight){
+        ctx.fillStyle = '#b87333';
+        ctx.fillRect(cx + coilRegionHalf + 4, cy - 4, 12, 8);
+      }
+
+      // LED (붉은 LED + 연결선)
+      if(build.ledAttached){
+        ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(cx - coilRegionHalf, cy - 30); ctx.lineTo(cx, cy - 86); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx + coilRegionHalf, cy - 30); ctx.lineTo(cx, cy - 86); ctx.stroke();
+        ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(cx, cy - 86, 12, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#ff4a4a'; ctx.beginPath(); ctx.arc(cx, cy - 86, 8, 0, Math.PI*2); ctx.fill();
+      }
+
+      // 자석(제작단계에서는 중앙 고정 표시)
+      if(build.magnetInserted){
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(cx - 26, cy - 14, 26, 28);
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillRect(cx, cy - 14, 26, 28);
+      }
+
+      // 오른쪽 마개
+      if(build.capRight){
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        if (ctx.roundRect) { ctx.roundRect(cx + tubeL/2, cy - tubeR*0.9, 34, tubeR*1.8, 12); }
+        else { ctx.rect(cx + tubeL/2, cy - tubeR*0.9, 34, tubeR*1.8); }
+        ctx.fill();
+      }
+    }
+
+    function drawLab(dt){
+      // 배경
+      ctx.clearRect(0,0,W,H);
+      const g = ctx.createLinearGradient(0,0,0,H);
+      g.addColorStop(0,'#fff'); g.addColorStop(1,'#eef2ff');
+      ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+      const cx = W*0.5, cy = H*0.56;
+      const tubeL = 420, tubeR = 22;
+
+      // 관
+      ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (ctx.roundRect) { ctx.roundRect(cx - tubeL/2, cy - tubeR, tubeL, tubeR*2, 16); }
+      else { ctx.rect(cx - tubeL/2, cy - tubeR, tubeL, tubeR*2); }
+      ctx.fill(); ctx.stroke();
+
+      // 마개
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      if (ctx.roundRect) { ctx.roundRect(cx - tubeL/2 - 34, cy - tubeR*0.9, 34, tubeR*1.8, 12); }
+      else { ctx.rect(cx - tubeL/2 - 34, cy - tubeR*0.9, 34, tubeR*1.8); }
+      ctx.fill();
+      ctx.beginPath();
+      if (ctx.roundRect) { ctx.roundRect(cx + tubeL/2, cy - tubeR*0.9, 34, tubeR*1.8, 12); }
+      else { ctx.rect(cx + tubeL/2, cy - tubeR*0.9, 34, tubeR*1.8); }
+      ctx.fill();
+
+      // 코일(완성 상태: 낙지호롱이 전체 감김)
+      drawHelicalCoil(cx, cy, tubeL, tubeR, 1);
+
+      // 왕복하는 자석 모델 (흔드는 세기가 있을 때만 진행)
+      const amp = 120;
+      if (shake > 0 && running) {
+        const omega = 2*Math.PI*(0.7 + shake*2.0);
+        theta += omega * dt;
+      }
+      const pos = (shake>0) ? Math.sin(theta) * amp : 0;
+
+      // 자석
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(cx - 26 + pos, cy - 14, 26, 28);
+      ctx.fillStyle = '#3b82f6'; ctx.fillRect(cx + pos, cy - 14, 26, 28);
+
+      // LED + 배선
+      const coilRegionHalf = tubeL*0.25;
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - coilRegionHalf, cy - 30); ctx.lineTo(cx, cy - 86); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + coilRegionHalf, cy - 30); ctx.lineTo(cx, cy - 86); ctx.stroke();
+
+      // EMF 모델
+      const omega_now = 2*Math.PI*(0.7 + shake*2.0);
+      const v = (shake>0) ? Math.abs(amp * omega_now * Math.cos(theta)) : 0;
+      const k = 0.0012;
+      let emf = k * v * (1 + 0.6*shake);
+      let level = emf / (1 + emf);
+      level = Math.max(0, Math.min(1, level));
+
+      // LED 본체 + 글로우
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(cx, cy - 86, 12, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#ff4a4a'; ctx.beginPath(); ctx.arc(cx, cy - 86, 8, 0, Math.PI*2); ctx.fill();
+      const glow = ctx.createRadialGradient(cx, cy - 86, 0, cx, cy - 86, 60 + 80*level);
+      glow.addColorStop(0, `rgba(255,74,74, ${0.45*level})`);
+      glow.addColorStop(1, `rgba(255,74,74, 0)`);
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy - 86, 60 + 80*level, 0, Math.PI*2); ctx.fill();
+
+      // UI LED
+      document.getElementById('ledDot').style.background = `rgba(255,0,0, ${0.2 + 0.8*level})`;
+      document.getElementById('ledDot').style.boxShadow = `0 0 ${6 + 28*level}px rgba(255,0,0, ${0.6*level})`;
+      document.getElementById('ledLevel').textContent = level.toFixed(2);
+
+      if(shake === 0){
+        const ledDot = document.getElementById('ledDot');
+        ledDot.style.background = 'rgba(17,17,17,1)';
+        ledDot.style.boxShadow = 'inset 0 0 10px rgba(0,0,0,.6)';
+        document.getElementById('ledLevel').textContent = '0.00';
+      }
+    }
+
+    // 메인 루프
+    let last = performance.now();
+    function loop(now){
+      const dt = Math.min(0.05, (now - last)/1000);
+      last = now;
+      if(!labMode){
+        drawSetup();
+      }else{
+        if(running){ drawLab(dt); } else { drawLab(0); }
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
